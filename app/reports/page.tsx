@@ -13,6 +13,9 @@ import {
   Clock,
   BarChart3,
   Plus,
+  RefreshCw,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -29,17 +32,27 @@ import {
   getDaysUntil,
   estimateUnlockValueUsd,
 } from "@/lib/utils";
-import { MOCK_UNLOCKS_WITH_ANALYSIS } from "@/lib/mock-data";
+import { useContractEvents } from "@/lib/genlayer/hooks";
 import type { UnlockWithAnalysis } from "@/lib/types";
 
 // ── Report card ───────────────────────────────────────────────
 
-function ReportCard({ item, index }: { item: UnlockWithAnalysis; index: number }) {
+function ReportCard({
+  item,
+  index,
+}: {
+  item: UnlockWithAnalysis;
+  index: number;
+}) {
   const { event, analysis } = item;
   const days = getDaysUntil(event.unlock_date);
-  const estimatedValue = analysis?.market_snapshot
-    ? estimateUnlockValueUsd(event.amount_tokens, analysis.market_snapshot.price_usd)
-    : null;
+  const estimatedValue =
+    analysis?.market_snapshot
+      ? estimateUnlockValueUsd(
+        event.amount_tokens,
+        analysis.market_snapshot.price_usd
+      )
+      : null;
 
   return (
     <motion.div
@@ -52,9 +65,12 @@ function ReportCard({ item, index }: { item: UnlockWithAnalysis; index: number }
           className={cn(
             "group border rounded-lg p-5 transition-all duration-300 cursor-pointer",
             "bg-surface hover:shadow-card-hover",
-            analysis?.verdict === "bearish" && "border-risk-bearish/15 hover:border-risk-bearish/30",
-            analysis?.verdict === "bullish" && "border-risk-bullish/15 hover:border-risk-bullish/30",
-            analysis?.verdict === "neutral" && "border-border hover:border-text-muted/30",
+            analysis?.verdict === "bearish" &&
+            "border-risk-bearish/15 hover:border-risk-bearish/30",
+            analysis?.verdict === "bullish" &&
+            "border-risk-bullish/15 hover:border-risk-bullish/30",
+            analysis?.verdict === "neutral" &&
+            "border-border hover:border-text-muted/30",
             !analysis && "border-border hover:border-accent-purple/20"
           )}
         >
@@ -71,8 +87,12 @@ function ReportCard({ item, index }: { item: UnlockWithAnalysis; index: number }
                   <span className="font-mono font-semibold text-text-primary">
                     {event.token_symbol}
                   </span>
-                  <span className="font-mono text-xs text-text-muted">{event.project}</span>
-                  {analysis && <VerdictBadge verdict={analysis.verdict} size="sm" />}
+                  <span className="font-mono text-xs text-text-muted">
+                    {event.project}
+                  </span>
+                  {analysis && (
+                    <VerdictBadge verdict={analysis.verdict} size="sm" />
+                  )}
                   {!analysis && (
                     <span className="font-mono text-[10px] text-text-muted border border-border px-1.5 py-0.5 rounded uppercase tracking-widest">
                       Pending
@@ -85,8 +105,8 @@ function ReportCard({ item, index }: { item: UnlockWithAnalysis; index: number }
                     {days < 0
                       ? `${Math.abs(days)}d ago`
                       : days === 0
-                      ? "Today"
-                      : `${days}d`}
+                        ? "Today"
+                        : `${days}d`}
                   </div>
                   <span className="font-mono text-xs text-text-muted">
                     {formatTokenAmount(event.amount_tokens)} {event.token_symbol}
@@ -150,6 +170,24 @@ function ReportCard({ item, index }: { item: UnlockWithAnalysis; index: number }
   );
 }
 
+// ── Skeleton card ─────────────────────────────────────────────
+
+function SkeletonCard() {
+  return (
+    <div className="border border-border rounded-lg p-5 bg-surface space-y-3">
+      <div className="flex items-start gap-3">
+        <div className="shimmer w-9 h-9 rounded" />
+        <div className="flex-1 space-y-2">
+          <div className="shimmer h-4 w-32 rounded" />
+          <div className="shimmer h-3 w-48 rounded" />
+        </div>
+      </div>
+      <div className="shimmer h-3 w-full rounded" />
+      <div className="shimmer h-3 w-4/5 rounded" />
+    </div>
+  );
+}
+
 // ── Empty state ───────────────────────────────────────────────
 
 function EmptyState({ searching }: { searching: boolean }) {
@@ -178,19 +216,46 @@ function EmptyState({ searching }: { searching: boolean }) {
   );
 }
 
+// ── Error state ───────────────────────────────────────────────
+
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="border border-risk-bearish/20 bg-risk-bearish/5 rounded-lg p-12 text-center space-y-4">
+      <AlertCircle className="w-8 h-8 text-risk-bearish mx-auto" />
+      <div>
+        <p className="font-display font-semibold text-text-primary">
+          Failed to load reports
+        </p>
+        <p className="font-mono text-xs text-text-muted mt-1 max-w-sm mx-auto">
+          {message}
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onRetry} className="gap-1.5">
+        <RefreshCw className="w-3.5 h-3.5" />
+        Retry
+      </Button>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────
 
 type FilterType = "all" | "analyzed" | "pending";
 type VerdictFilter = "all" | "bearish" | "neutral" | "bullish";
 
 export default function ReportsPage() {
+  const { items, loading, error, refetch } = useContractEvents();
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<FilterType>("all");
   const [verdictFilter, setVerdictFilter] = useState<VerdictFilter>("all");
 
-  const allItems = MOCK_UNLOCKS_WITH_ANALYSIS;
-
-  const filtered = allItems.filter((item) => {
+  const filtered = items.filter((item) => {
     const q = search.toLowerCase();
     const matchSearch =
       !q ||
@@ -209,8 +274,13 @@ export default function ReportsPage() {
     return matchSearch && matchType && matchVerdict;
   });
 
-  const analyzedCount = allItems.filter((i) => i.hasAnalysis).length;
-  const bearishCount = allItems.filter((i) => i.analysis?.verdict === "bearish").length;
+  const analyzedCount = items.filter((i) => i.hasAnalysis).length;
+  const bearishCount = items.filter(
+    (i) => i.analysis?.verdict === "bearish"
+  ).length;
+
+  const isSearching =
+    !!search || filterType !== "all" || verdictFilter !== "all";
 
   return (
     <div className="min-h-screen bg-background">
@@ -228,23 +298,56 @@ export default function ReportsPage() {
                 Historical token unlock analyses · AI verdicts stored permanently on-chain
               </p>
             </div>
-            <Button asChild variant="default" size="sm" className="shrink-0 gap-1.5">
-              <Link href="/analyze">
-                <Plus className="w-3.5 h-3.5" />
-                New Analysis
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={refetch}
+                disabled={loading}
+                className="gap-1.5"
+              >
+                {loading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">Refresh</span>
+              </Button>
+              <Button asChild variant="default" size="sm" className="gap-1.5">
+                <Link href="/analyze">
+                  <Plus className="w-3.5 h-3.5" />
+                  New Analysis
+                </Link>
+              </Button>
+            </div>
           </div>
 
           {/* Stats bar */}
           <div className="flex gap-4 flex-wrap mt-4">
             {[
-              { label: "Total Events", value: allItems.length, color: "text-text-primary" },
-              { label: "Analyzed", value: analyzedCount, color: "text-accent-cyan" },
-              { label: "Bearish Verdicts", value: bearishCount, color: "text-risk-bearish" },
+              {
+                label: "Total Events",
+                value: loading ? "—" : String(items.length),
+                color: "text-text-primary",
+              },
+              {
+                label: "Analyzed",
+                value: loading ? "—" : String(analyzedCount),
+                color: "text-accent-cyan",
+              },
+              {
+                label: "Bearish Verdicts",
+                value: loading ? "—" : String(bearishCount),
+                color: "text-risk-bearish",
+              },
             ].map((s) => (
               <div key={s.label} className="flex items-center gap-2">
-                <span className={cn("font-mono text-2xl font-bold tabular-nums", s.color)}>
+                <span
+                  className={cn(
+                    "font-mono text-2xl font-bold tabular-nums",
+                    s.color
+                  )}
+                >
                   {s.value}
                 </span>
                 <span className="font-mono text-[10px] text-text-muted uppercase tracking-widest">
@@ -257,7 +360,6 @@ export default function ReportsPage() {
 
         {/* Search & filters */}
         <div className="space-y-3 mb-6">
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
             <Input
@@ -268,7 +370,6 @@ export default function ReportsPage() {
             />
           </div>
 
-          {/* Filter row */}
           <div className="flex items-center gap-4 flex-wrap">
             {/* Type filter */}
             <div className="flex items-center gap-1">
@@ -291,7 +392,9 @@ export default function ReportsPage() {
 
             {/* Verdict filter */}
             <div className="flex items-center gap-1">
-              {(["all", "bearish", "neutral", "bullish"] as VerdictFilter[]).map((f) => (
+              {(
+                ["all", "bearish", "neutral", "bullish"] as VerdictFilter[]
+              ).map((f) => (
                 <button
                   key={f}
                   onClick={() => setVerdictFilter(f)}
@@ -301,8 +404,8 @@ export default function ReportsPage() {
                       ? f === "bearish"
                         ? "bg-risk-bearish/10 text-risk-bearish border border-risk-bearish/25"
                         : f === "bullish"
-                        ? "bg-risk-bullish/10 text-risk-bullish border border-risk-bullish/25"
-                        : "bg-accent-purple/15 text-accent-purple-glow border border-accent-purple/30"
+                          ? "bg-risk-bullish/10 text-risk-bullish border border-risk-bullish/25"
+                          : "bg-accent-purple/15 text-accent-purple-glow border border-accent-purple/30"
                       : "text-text-muted hover:text-text-secondary"
                   )}
                 >
@@ -315,14 +418,24 @@ export default function ReportsPage() {
             </div>
 
             <span className="font-mono text-xs text-text-muted ml-auto">
-              {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+              {loading
+                ? "Loading…"
+                : `${filtered.length} result${filtered.length !== 1 ? "s" : ""}`}
             </span>
           </div>
         </div>
 
         {/* Results */}
-        {filtered.length === 0 ? (
-          <EmptyState searching={!!search || filterType !== "all" || verdictFilter !== "all"} />
+        {loading && items.length === 0 ? (
+          <div className="space-y-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </div>
+        ) : error && items.length === 0 ? (
+          <ErrorState message={error} onRetry={refetch} />
+        ) : filtered.length === 0 ? (
+          <EmptyState searching={isSearching} />
         ) : (
           <div className="space-y-3">
             {filtered.map((item, i) => (

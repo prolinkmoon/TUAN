@@ -8,39 +8,28 @@
 // ============================================================
 
 import { createClient } from "genlayer-js";
+import { studionet } from "genlayer-js/chains";
 import { CONTRACT_ADDRESS, GENLAYER_TESTNET_RPC } from "@/lib/contracts/config";
 
-// ── Chain definition matching GenLayer Studio testnet ────────
-
-const genLayerStudioChain = {
-  id: 961,
-  name: "GenLayer Testnet",
-  nativeCurrency: { name: "GEN", symbol: "GEN", decimals: 18 },
+// Studionet with our RPC endpoint override
+const studionetWithRpc = {
+  ...studionet,
   rpcUrls: {
     default: { http: [GENLAYER_TESTNET_RPC] as readonly string[] },
   },
-  blockExplorers: {
-    default: { name: "GenLayer Studio", url: "https://studio.genlayer.com" },
-  },
-  isStudio: true,
-  defaultNumberOfInitialValidators: 5,
-  defaultConsensusMaxRotations: 3,
-  consensusMainContract: undefined,
-  feeManagerContract: undefined,
-  roundsStorageContract: undefined,
-  appealsContract: undefined,
-  testnet: true,
 } as const;
 
 // ── Singleton client factory ──────────────────────────────────
 
 let _client: ReturnType<typeof createClient> | null = null;
 
-export function getGenLayerClient(provider?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> }) {
+export function getGenLayerClient(provider?: {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}) {
   // Always create a fresh client when a provider (MetaMask) is passed for writes
   if (provider) {
     return createClient({
-      chain: genLayerStudioChain as any,
+      chain: studionetWithRpc as any,
       endpoint: GENLAYER_TESTNET_RPC,
       provider: provider as any,
     });
@@ -49,7 +38,7 @@ export function getGenLayerClient(provider?: { request: (args: { method: string;
   // Read-only singleton
   if (!_client) {
     _client = createClient({
-      chain: genLayerStudioChain as any,
+      chain: studionetWithRpc as any,
       endpoint: GENLAYER_TESTNET_RPC,
     });
   }

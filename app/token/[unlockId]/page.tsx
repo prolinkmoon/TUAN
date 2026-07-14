@@ -40,7 +40,6 @@ import {
   getDaysUntil,
   formatUnlockDate,
 } from "@/lib/utils";
-import { MOCK_UNLOCK_EVENTS, MOCK_ANALYSES } from "@/lib/mock-data";
 import { GENLAYER_STUDIO_URL } from "@/lib/contracts/config";
 import type { Analysis, UnlockEvent } from "@/lib/types";
 
@@ -72,14 +71,44 @@ function LoadingState() {
   );
 }
 
+// ── Not found state ───────────────────────────────────────────
+
+function NotFoundState({ unlockId }: { unlockId: string }) {
+  return (
+    <div className="border border-border rounded-lg bg-surface p-12 text-center space-y-4">
+      <AlertCircle className="w-8 h-8 text-text-muted mx-auto" />
+      <div>
+        <p className="font-display font-semibold text-text-primary">
+          Unlock event not found
+        </p>
+        <p className="font-mono text-xs text-text-muted mt-1 break-all max-w-sm mx-auto">
+          No on-chain event found for ID:{" "}
+          <span className="text-accent-cyan">{unlockId}</span>
+        </p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <Link href="/terminal">Back to Terminal</Link>
+      </Button>
+    </div>
+  );
+}
+
 // ── Error state ───────────────────────────────────────────────
 
-function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+function ErrorState({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
     <div className="border border-risk-bearish/20 bg-risk-bearish/5 rounded-lg p-8 text-center space-y-4">
       <AlertCircle className="w-8 h-8 text-risk-bearish mx-auto" />
       <div>
-        <p className="font-display font-semibold text-text-primary">Failed to load</p>
+        <p className="font-display font-semibold text-text-primary">
+          Failed to load
+        </p>
         <p className="font-mono text-xs text-text-muted mt-1">{message}</p>
       </div>
       {onRetry && (
@@ -117,7 +146,8 @@ function PendingAnalysisState({
           Analysis not yet triggered
         </p>
         <p className="font-mono text-xs text-text-muted mt-1">
-          The unlock event exists on-chain but no AI verdict has been generated yet.
+          The unlock event exists on-chain but no AI verdict has been generated
+          yet.
         </p>
       </div>
       <Button
@@ -156,7 +186,11 @@ function CopyId({ id }: { id: string }) {
       onClick={handleCopy}
       className="flex items-center gap-1.5 font-mono text-xs text-text-muted hover:text-text-primary transition-colors"
     >
-      {copied ? <Check className="w-3 h-3 text-risk-bullish" /> : <Copy className="w-3 h-3" />}
+      {copied ? (
+        <Check className="w-3 h-3 text-risk-bullish" />
+      ) : (
+        <Copy className="w-3 h-3" />
+      )}
       {id}
     </button>
   );
@@ -173,33 +207,32 @@ function AnalysisReport({
 }) {
   const impactLevel = getSupplyImpactLevel(event.pct_of_circulating_supply);
   const estimatedValue = analysis.market_snapshot
-    ? estimateUnlockValueUsd(event.amount_tokens, analysis.market_snapshot.price_usd)
+    ? estimateUnlockValueUsd(
+      event.amount_tokens,
+      analysis.market_snapshot.price_usd
+    )
     : "—";
   const daysUntil = getDaysUntil(event.unlock_date);
 
+  const verdictBorder =
+    analysis.verdict === "bearish"
+      ? "rgba(248,113,113,0.2)"
+      : analysis.verdict === "bullish"
+        ? "rgba(52,211,153,0.2)"
+        : "rgba(107,114,128,0.2)";
+  const verdictBg =
+    analysis.verdict === "bearish"
+      ? "rgba(248,113,113,0.05)"
+      : analysis.verdict === "bullish"
+        ? "rgba(52,211,153,0.05)"
+        : "rgba(107,114,128,0.05)";
+
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="space-y-4"
-    >
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
       {/* Header verdict card */}
       <div
         className="border rounded-lg p-6"
-        style={{
-          background:
-            analysis.verdict === "bearish"
-              ? "rgba(248,113,113,0.05)"
-              : analysis.verdict === "bullish"
-              ? "rgba(52,211,153,0.05)"
-              : "rgba(107,114,128,0.05)",
-          borderColor:
-            analysis.verdict === "bearish"
-              ? "rgba(248,113,113,0.2)"
-              : analysis.verdict === "bullish"
-              ? "rgba(52,211,153,0.2)"
-              : "rgba(107,114,128,0.2)",
-        }}
+        style={{ background: verdictBg, borderColor: verdictBorder }}
       >
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="space-y-3">
@@ -215,13 +248,15 @@ function AnalysisReport({
                   <h1 className="font-display text-2xl font-bold text-text-primary">
                     {event.token_symbol}
                   </h1>
-                  <span className="font-mono text-sm text-text-muted">{event.project}</span>
+                  <span className="font-mono text-sm text-text-muted">
+                    {event.project}
+                  </span>
                 </div>
                 <CopyId id={event.unlock_id} />
               </div>
             </div>
 
-            {/* Verdict */}
+            {/* Verdict badges */}
             <div className="flex flex-wrap items-center gap-2">
               <VerdictBadge verdict={analysis.verdict} size="lg" />
               <ConfidenceBadge confidence={analysis.confidence} />
@@ -233,18 +268,30 @@ function AnalysisReport({
             </div>
           </div>
 
-          {/* Quick stats */}
+          {/* Quick probability stats */}
           <div className="flex gap-6">
             {[
-              { label: "Bearish", value: `${analysis.bearish_pct}%`, color: "text-risk-bearish" },
-              { label: "Neutral", value: `${analysis.neutral_pct}%`, color: "text-text-secondary" },
-              { label: "Bullish", value: `${analysis.bullish_pct}%`, color: "text-risk-bullish" },
+              {
+                label: "Bearish",
+                value: `${analysis.bearish_pct}%`,
+                hex: "#F87171",
+              },
+              {
+                label: "Neutral",
+                value: `${analysis.neutral_pct}%`,
+                hex: "#6B7280",
+              },
+              {
+                label: "Bullish",
+                value: `${analysis.bullish_pct}%`,
+                hex: "#34D399",
+              },
             ].map((s) => (
               <div key={s.label} className="text-right">
-                <p className="font-mono text-2xl font-bold tabular-nums" style={{
-                  color: s.color.includes("risk-bearish") ? "#F87171" :
-                         s.color.includes("risk-bullish") ? "#34D399" : "#6B7280"
-                }}>
+                <p
+                  className="font-mono text-2xl font-bold tabular-nums"
+                  style={{ color: s.hex }}
+                >
                   {s.value}
                 </p>
                 <p className="font-mono text-[10px] text-text-muted uppercase tracking-widest">
@@ -256,18 +303,30 @@ function AnalysisReport({
         </div>
 
         {/* Unlock info strip */}
-        <div className="mt-5 pt-5 border-t grid grid-cols-2 sm:grid-cols-4 gap-4"
+        <div
+          className="mt-5 pt-5 border-t grid grid-cols-2 sm:grid-cols-4 gap-4"
           style={{ borderColor: "rgba(255,255,255,0.06)" }}
         >
           {[
             { label: "Unlock Date", value: formatUnlockDate(event.unlock_date) },
-            { label: "Amount", value: `${formatTokenAmount(event.amount_tokens)} ${event.token_symbol}` },
+            {
+              label: "Amount",
+              value: `${formatTokenAmount(event.amount_tokens)} ${event.token_symbol}`,
+            },
             { label: "Est. Value", value: estimatedValue },
-            { label: "Days Until", value: daysUntil < 0 ? `${Math.abs(daysUntil)}d ago` : `${daysUntil}d` },
+            {
+              label: "Days Until",
+              value:
+                daysUntil < 0
+                  ? `${Math.abs(daysUntil)}d ago`
+                  : `${daysUntil}d`,
+            },
           ].map((s) => (
             <div key={s.label}>
               <p className="label-mono mb-0.5">{s.label}</p>
-              <p className="font-mono text-sm font-semibold text-text-primary">{s.value}</p>
+              <p className="font-mono text-sm font-semibold text-text-primary">
+                {s.value}
+              </p>
             </div>
           ))}
         </div>
@@ -275,7 +334,7 @@ function AnalysisReport({
 
       {/* 2-col layout */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Left — Analysis details */}
+        {/* Left — analysis details */}
         <div className="lg:col-span-2 space-y-4">
           {/* Probability distribution */}
           <Card>
@@ -388,18 +447,24 @@ function AnalysisReport({
                 <p className="label-mono mb-1">Supply Impact Level</p>
                 <SupplyImpactBadge
                   level={impactLevel}
-                  pct={parseFloat(event.pct_of_circulating_supply).toFixed(1)}
+                  pct={parseFloat(
+                    event.pct_of_circulating_supply
+                  ).toFixed(1)}
                 />
               </div>
               <Separator />
               <div>
                 <p className="label-mono mb-1">CoinGecko ID</p>
-                <p className="font-mono text-xs text-text-secondary">{event.coingecko_id}</p>
+                <p className="font-mono text-xs text-text-secondary">
+                  {event.coingecko_id}
+                </p>
               </div>
               <Separator />
               <div>
                 <p className="label-mono mb-1">Submitted By</p>
-                <p className="font-mono text-[11px] text-text-muted break-all">{event.submitted_by}</p>
+                <p className="font-mono text-[11px] text-text-muted break-all">
+                  {event.submitted_by}
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -417,10 +482,12 @@ function AnalysisReport({
               </div>
               <div className="flex items-center justify-between">
                 <span className="label-mono">Network</span>
-                <span className="font-mono text-xs text-text-secondary">GenLayer Testnet</span>
+                <span className="font-mono text-xs text-text-secondary">
+                  GenLayer Testnet
+                </span>
               </div>
               <a
-                href={`${GENLAYER_STUDIO_URL}`}
+                href={GENLAYER_STUDIO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 font-mono text-xs text-accent-purple/60 hover:text-accent-purple transition-colors mt-2"
@@ -445,27 +512,32 @@ export default function TokenPage({
 }) {
   const { unlockId } = use(params);
 
-  // Try live data first; fall back to mock for demo
-  const { event: liveEvent, loading: eventLoading, error: eventError } = useUnlockEvent(unlockId);
-  const { analysis: liveAnalysis, loading: analysisLoading, error: analysisError, refresh } = useAnalysis(unlockId);
+  const {
+    event,
+    loading: eventLoading,
+    error: eventError,
+  } = useUnlockEvent(unlockId);
+
+  const {
+    analysis,
+    loading: analysisLoading,
+    error: analysisError,
+    refresh,
+  } = useAnalysis(unlockId);
+
   const { txState: analyzeTx, analyze, validatorAttempt } = useAnalyzeUnlock();
+  const [triggeredAnalysis, setTriggeredAnalysis] = useState(false);
 
-  // Merge live + mock fallback
-  const mockEvent = MOCK_UNLOCK_EVENTS.find((e) => e.unlock_id === unlockId) ?? null;
-  const mockAnalysis = MOCK_ANALYSES.find((a) => a.unlock_id === unlockId) ?? null;
-
-  const event = liveEvent ?? mockEvent;
-  const analysis = liveAnalysis ?? mockAnalysis;
   const loading = eventLoading || analysisLoading;
   const error = eventError || analysisError;
-
-  const [triggeredAnalysis, setTriggeredAnalysis] = useState(false);
 
   const handleAnalyze = async () => {
     setTriggeredAnalysis(true);
     const result = await analyze(unlockId);
     if (result) refresh();
   };
+
+  // ── Render states ────────────────────────────────────────────
 
   if (loading) {
     return (
@@ -478,13 +550,23 @@ export default function TokenPage({
     );
   }
 
+  // Hard error (RPC failure, not just "event doesn't exist")
+  if (error && !event) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-6xl mx-auto px-6 py-10">
+          <ErrorState message={error} />
+        </div>
+      </div>
+    );
+  }
+
+  // Event genuinely doesn't exist on-chain
   if (!event) {
     return (
       <div className="min-h-screen bg-background">
         <div className="max-w-6xl mx-auto px-6 py-10">
-          <ErrorState
-            message={error ?? `Unlock event not found: ${unlockId}`}
-          />
+          <NotFoundState unlockId={unlockId} />
         </div>
       </div>
     );
@@ -496,7 +578,10 @@ export default function TokenPage({
       <div className="relative max-w-6xl mx-auto px-6 py-10">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 mb-6 font-mono text-xs text-text-muted">
-          <Link href="/reports" className="hover:text-text-secondary transition-colors">
+          <Link
+            href="/reports"
+            className="hover:text-text-secondary transition-colors"
+          >
             Reports
           </Link>
           <ChevronRight className="w-3 h-3" />
@@ -505,7 +590,7 @@ export default function TokenPage({
           </span>
         </div>
 
-        {/* Back button */}
+        {/* Nav row */}
         <div className="flex items-center justify-between mb-6">
           <Button asChild variant="ghost" size="sm" className="gap-1.5">
             <Link href="/terminal">
@@ -517,17 +602,21 @@ export default function TokenPage({
             variant="outline"
             size="sm"
             onClick={refresh}
+            disabled={analysisLoading}
             className="gap-1.5"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            {analysisLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5" />
+            )}
             Refresh
           </Button>
         </div>
 
-        {/* Content */}
+        {/* No analysis yet — show event header + trigger button */}
         {!analysis && !triggeredAnalysis && (
           <div className="space-y-4">
-            {/* Show event details even without analysis */}
             <div className="border border-border rounded-lg bg-surface p-6">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded border border-accent-purple/20 bg-accent-purple/10 flex items-center justify-center">
@@ -539,7 +628,9 @@ export default function TokenPage({
                   <h1 className="font-display text-xl font-bold text-text-primary">
                     {event.token_symbol} · {event.project}
                   </h1>
-                  <p className="font-mono text-xs text-text-muted">{event.unlock_date}</p>
+                  <p className="font-mono text-xs text-text-muted">
+                    {event.unlock_date}
+                  </p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -559,6 +650,7 @@ export default function TokenPage({
           </div>
         )}
 
+        {/* Analysis triggered — show consensus tracker */}
         {triggeredAnalysis && !analysis && (
           <div className="space-y-4">
             <ConsensusTracker
@@ -570,9 +662,8 @@ export default function TokenPage({
           </div>
         )}
 
-        {analysis && (
-          <AnalysisReport event={event} analysis={analysis} />
-        )}
+        {/* Analysis ready — show full report */}
+        {analysis && <AnalysisReport event={event} analysis={analysis} />}
       </div>
     </div>
   );

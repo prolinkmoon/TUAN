@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from "wagmi";
 import { motion, AnimatePresence } from "framer-motion";
 import { Wallet, ChevronDown, LogOut, AlertTriangle, Copy, Check } from "lucide-react";
@@ -17,6 +17,21 @@ export function WalletButton() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showConnectors, setShowConnectors] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  // Suppress SSR render to prevent wagmi hydration mismatch.
+  // useAccount returns isConnected=false on the server, which differs
+  // from the actual client state — causing a React hydration error.
+  useEffect(() => { setMounted(true); }, []);
+
+  if (!mounted) {
+    return (
+      <Button variant="terminal" size="sm" className="gap-2 opacity-0 pointer-events-none">
+        <Wallet className="w-3.5 h-3.5" />
+        Connect Wallet
+      </Button>
+    );
+  }
 
   const isWrongNetwork = isConnected && chainId !== GENLAYER_TESTNET_CHAIN_ID;
 

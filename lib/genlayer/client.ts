@@ -21,7 +21,6 @@ export async function readGetUnlockEvent(unlockId: string): Promise<UnlockEvent 
     );
     const json = await res.json();
     if (!json.success || !json.data) return null;
-    // Studio returns the raw string value; parse it
     return typeof json.data === "string" ? (JSON.parse(json.data) as UnlockEvent) : (json.data as UnlockEvent);
   } catch {
     return null;
@@ -42,6 +41,8 @@ export async function readGetAnalysis(unlockId: string): Promise<Analysis | null
 }
 
 export async function readGetRecent(): Promise<string[]> {
+  // NOTE: the contract appends to history only inside analyze_unlock(),
+  // so get_recent() only returns unlock IDs that have been analyzed.
   try {
     const res = await fetch(`/api/contract/read?method=get_recent`);
     const json = await res.json();
@@ -59,23 +60,39 @@ export interface WriteCallResult {
   unlockId?: string;
 }
 
+export type EIP1193Provider = {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+};
+
 /**
- * Adds an unlock event using genlayer-js SDK.
- * The SDK encodes the calldata and sends via MetaMask → consensus contract.
+ * Creates a genlayer-js client wired to the user's wallet.
+ *
+ * The SDK needs both:
+ *   - provider: the EIP-1193 object (window.ethereum / MetaMask)
+ *   - account:  the connected address so writeContract() knows the sender
  */
-export async function writeAddUnlockEvent(
-  input: AddUnlockEventInput,
-  provider: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> }
-): Promise<WriteCallResult> {
-  // Dynamically import SDK to keep it out of the server bundle
+async function makeWriteClient(provider: EIP1193Provider, address: string) {
   const { createClient } = await import("genlayer-js");
   const { genLayerStudioConfig } = await import("./chain-config");
 
-  const client = createClient({
+  return createClient({
     chain: genLayerStudioConfig as any,
     endpoint: (genLayerStudioConfig as any).rpcUrls.default.http[0],
     provider: provider as any,
+    account: address as any,
   });
+}
+
+/**
+ * Adds an unlock event using genlayer-js SDK.
+ * Provider is window.ethereum; address is the connected wallet.
+ */
+export async function writeAddUnlockEvent(
+  input: AddUnlockEventInput,
+  provider: EIP1193Provider,
+  address: string,
+): Promise<WriteCallResult> {
+  const client = await makeWriteClient(provider, address);
 
   const txHash = await client.writeContract({
     address: CONTRACT_ADDRESS,
@@ -92,7 +109,6 @@ export async function writeAddUnlockEvent(
     ],
   });
 
-  // Pre-compute unlock_id (mirrors contract.py _unlock_id())
   const unlockId = await computeUnlockId(
     input.project.trim().toLowerCase(),
     input.token_symbol.trim().toLowerCase(),
@@ -107,16 +123,10 @@ export async function writeAddUnlockEvent(
  */
 export async function writeAnalyzeUnlock(
   unlockId: string,
-  provider: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> }
+  provider: EIP1193Provider,
+  address: string,
 ): Promise<WriteCallResult> {
-  const { createClient } = await import("genlayer-js");
-  const { genLayerStudioConfig } = await import("./chain-config");
-
-  const client = createClient({
-    chain: genLayerStudioConfig as any,
-    endpoint: (genLayerStudioConfig as any).rpcUrls.default.http[0],
-    provider: provider as any,
-  });
+  const client = await makeWriteClient(provider, address);
 
   const txHash = await client.writeContract({
     address: CONTRACT_ADDRESS,
@@ -147,9 +157,13 @@ export async function pollForAnalysis(
   return null;
 }
 
-// ── unlock_id pre-computation (mirrors contract.py) ───────────
+// ── unlock_id pre-computation (mirrors contract.py _unlock_id()) ──
 
-async function computeUnlockId(project: string, tokenSymbol: string, unlockDate: string): Promise<string> {
+async function computeUnlockId(
+  project: string,
+  tokenSymbol: string,
+  unlockDate: string,
+): Promise<string> {
   const encoder = new TextEncoder();
   const parts = [project, tokenSymbol, unlockDate];
   const chunks: Uint8Array[] = [];

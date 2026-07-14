@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -13,33 +13,51 @@ import {
   Clock,
   AlertCircle,
   Plus,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { VerdictBadge, ConfidenceBadge, VestingBadge, RecipientBadge, SupplyImpactBadge } from "@/components/analysis/RiskBadge";
+import {
+  VerdictBadge,
+  ConfidenceBadge,
+  VestingBadge,
+  RecipientBadge,
+  SupplyImpactBadge,
+} from "@/components/analysis/RiskBadge";
 import { StatusIndicator } from "@/components/terminal/StatusIndicator";
 import {
   cn,
   formatTokenAmount,
-  formatNumber,
   getDaysUntil,
   getSupplyImpactLevel,
   estimateUnlockValueUsd,
 } from "@/lib/utils";
-import { MOCK_UNLOCKS_WITH_ANALYSIS } from "@/lib/mock-data";
+import { useContractEvents } from "@/lib/genlayer/hooks";
 import type { UnlockWithAnalysis } from "@/lib/types";
+
+// 30-second auto-refresh keeps the terminal "live"
+const REFRESH_INTERVAL_MS = 30_000;
 
 // ── Terminal header bar ───────────────────────────────────────
 
-function TerminalHeader({ lastUpdated, onRefresh, refreshing }: {
-  lastUpdated: Date;
+function TerminalHeader({
+  lastUpdated,
+  onRefresh,
+  refreshing,
+}: {
+  lastUpdated: Date | null;
   onRefresh: () => void;
   refreshing: boolean;
 }) {
   const [now, setNow] = useState(new Date());
-  useEffect(() => {
+  // tick every second for the live clock
+  useState(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
-  }, []);
+  });
+
+  const secondsAgo = lastUpdated
+    ? Math.round((now.getTime() - lastUpdated.getTime()) / 1000)
+    : null;
 
   return (
     <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-surface-2 font-mono text-xs">
@@ -53,9 +71,11 @@ function TerminalHeader({ lastUpdated, onRefresh, refreshing }: {
         <span className="text-text-muted hidden sm:block">
           {now.toUTCString().replace("GMT", "UTC")}
         </span>
-        <span className="text-text-muted hidden sm:block">
-          Updated {Math.round((now.getTime() - lastUpdated.getTime()) / 1000)}s ago
-        </span>
+        {secondsAgo !== null && (
+          <span className="text-text-muted hidden sm:block">
+            Updated {secondsAgo}s ago
+          </span>
+        )}
         <button
           onClick={onRefresh}
           disabled={refreshing}
@@ -71,9 +91,20 @@ function TerminalHeader({ lastUpdated, onRefresh, refreshing }: {
 
 // ── Column header ─────────────────────────────────────────────
 
-function ColHeader({ children, className }: { children?: React.ReactNode; className?: string }) {
+function ColHeader({
+  children,
+  className,
+}: {
+  children?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <th className={cn("px-4 py-3 text-left font-mono text-[10px] text-text-muted uppercase tracking-widest border-b border-border bg-surface-2 font-normal", className)}>
+    <th
+      className={cn(
+        "px-4 py-3 text-left font-mono text-[10px] text-text-muted uppercase tracking-widest border-b border-border bg-surface-2 font-normal",
+        className
+      )}
+    >
       {children}
     </th>
   );
@@ -84,13 +115,21 @@ function ColHeader({ children, className }: { children?: React.ReactNode; classN
 function CountdownCell({ date }: { date: string }) {
   const days = getDaysUntil(date);
   const color =
-    days < 0 ? "text-text-muted" :
-    days <= 7 ? "text-risk-bearish" :
-    days <= 14 ? "text-orange-400" :
-    "text-text-secondary";
+    days < 0
+      ? "text-text-muted"
+      : days <= 7
+        ? "text-risk-bearish"
+        : days <= 14
+          ? "text-orange-400"
+          : "text-text-secondary";
 
   return (
-    <div className={cn("font-mono text-xs tabular-nums flex items-center gap-1", color)}>
+    <div
+      className={cn(
+        "font-mono text-xs tabular-nums flex items-center gap-1",
+        color
+      )}
+    >
       <Clock className="w-3 h-3 flex-shrink-0" />
       {days < 0 ? `${Math.abs(days)}d ago` : days === 0 ? "Today" : `${days}d`}
     </div>
@@ -99,7 +138,11 @@ function CountdownCell({ date }: { date: string }) {
 
 // ── Verdict cell ──────────────────────────────────────────────
 
-function VerdictCell({ analysis }: { analysis: UnlockWithAnalysis["analysis"] }) {
+function VerdictCell({
+  analysis,
+}: {
+  analysis: UnlockWithAnalysis["analysis"];
+}) {
   if (!analysis) {
     return (
       <div className="flex items-center gap-2">
@@ -109,14 +152,23 @@ function VerdictCell({ analysis }: { analysis: UnlockWithAnalysis["analysis"] })
   }
   return (
     <div className="flex items-center gap-2">
-      {analysis.verdict === "bearish" && <TrendingDown className="w-3.5 h-3.5 text-risk-bearish flex-shrink-0" />}
-      {analysis.verdict === "bullish" && <TrendingUp className="w-3.5 h-3.5 text-risk-bullish flex-shrink-0" />}
-      {analysis.verdict === "neutral" && <Minus className="w-3.5 h-3.5 text-text-secondary flex-shrink-0" />}
+      {analysis.verdict === "bearish" && (
+        <TrendingDown className="w-3.5 h-3.5 text-risk-bearish flex-shrink-0" />
+      )}
+      {analysis.verdict === "bullish" && (
+        <TrendingUp className="w-3.5 h-3.5 text-risk-bullish flex-shrink-0" />
+      )}
+      {analysis.verdict === "neutral" && (
+        <Minus className="w-3.5 h-3.5 text-text-secondary flex-shrink-0" />
+      )}
       <VerdictBadge verdict={analysis.verdict} size="sm" />
       <span className="font-mono text-xs text-text-muted tabular-nums">
-        {analysis.verdict === "bearish" ? analysis.bearish_pct :
-         analysis.verdict === "bullish" ? analysis.bullish_pct :
-         analysis.neutral_pct}%
+        {analysis.verdict === "bearish"
+          ? analysis.bearish_pct
+          : analysis.verdict === "bullish"
+            ? analysis.bullish_pct
+            : analysis.neutral_pct}
+        %
       </span>
     </div>
   );
@@ -124,12 +176,22 @@ function VerdictCell({ analysis }: { analysis: UnlockWithAnalysis["analysis"] })
 
 // ── Table row ─────────────────────────────────────────────────
 
-function UnlockRow({ item, index }: { item: UnlockWithAnalysis; index: number }) {
+function UnlockRow({
+  item,
+  index,
+}: {
+  item: UnlockWithAnalysis;
+  index: number;
+}) {
   const { event, analysis } = item;
   const impactLevel = getSupplyImpactLevel(event.pct_of_circulating_supply);
-  const estimatedValue = analysis?.market_snapshot
-    ? estimateUnlockValueUsd(event.amount_tokens, analysis.market_snapshot.price_usd)
-    : "—";
+  const estimatedValue =
+    analysis?.market_snapshot
+      ? estimateUnlockValueUsd(
+        event.amount_tokens,
+        analysis.market_snapshot.price_usd
+      )
+      : "—";
 
   return (
     <motion.tr
@@ -150,7 +212,9 @@ function UnlockRow({ item, index }: { item: UnlockWithAnalysis; index: number })
             <p className="font-mono text-sm font-semibold text-text-primary">
               {event.token_symbol}
             </p>
-            <p className="font-mono text-[10px] text-text-muted">{event.project}</p>
+            <p className="font-mono text-[10px] text-text-muted">
+              {event.project}
+            </p>
           </div>
         </div>
       </td>
@@ -170,7 +234,9 @@ function UnlockRow({ item, index }: { item: UnlockWithAnalysis; index: number })
             {formatTokenAmount(event.amount_tokens)}
           </p>
           {estimatedValue !== "—" && (
-            <p className="font-mono text-[10px] text-text-muted">{estimatedValue}</p>
+            <p className="font-mono text-[10px] text-text-muted">
+              {estimatedValue}
+            </p>
           )}
         </div>
       </td>
@@ -218,17 +284,65 @@ function UnlockRow({ item, index }: { item: UnlockWithAnalysis; index: number })
   );
 }
 
+// ── Loading skeleton rows ─────────────────────────────────────
+
+function SkeletonRows() {
+  return (
+    <>
+      {Array.from({ length: 4 }).map((_, i) => (
+        <tr key={i} className="border-b border-border/50">
+          {Array.from({ length: 8 }).map((_, j) => (
+            <td key={j} className="px-4 py-4">
+              <div className="shimmer h-4 rounded w-full max-w-[120px]" />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
+  );
+}
+
+// ── Error state ───────────────────────────────────────────────
+
+function ErrorRow({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <tr>
+      <td colSpan={8} className="px-4 py-12 text-center">
+        <div className="flex flex-col items-center gap-4">
+          <AlertCircle className="w-7 h-7 text-risk-bearish" />
+          <div>
+            <p className="font-mono text-sm text-text-secondary">
+              Failed to load on-chain data
+            </p>
+            <p className="font-mono text-xs text-text-muted mt-1 max-w-xs mx-auto">
+              {message}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={onRetry} className="gap-1.5">
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 // ── Empty state ───────────────────────────────────────────────
 
-function EmptyState() {
+function EmptyRow() {
   return (
     <tr>
       <td colSpan={8} className="px-4 py-20 text-center">
         <div className="flex flex-col items-center gap-4">
           <AlertCircle className="w-8 h-8 text-text-muted" />
           <div>
-            <p className="font-mono text-sm text-text-secondary">No unlock events found</p>
-            <p className="font-mono text-xs text-text-muted mt-1">Submit the first unlock event to get started</p>
+            <p className="font-mono text-sm text-text-secondary">
+              No unlock events on-chain yet
+            </p>
+            <p className="font-mono text-xs text-text-muted mt-1">
+              Submit the first unlock event to get started
+            </p>
           </div>
           <Button asChild variant="terminal" size="sm">
             <Link href="/analyze" className="gap-1.5">
@@ -246,7 +360,13 @@ function EmptyState() {
 
 type FilterVerdict = "all" | "bearish" | "neutral" | "bullish" | "pending";
 
-function FilterBar({ active, onChange }: { active: FilterVerdict; onChange: (v: FilterVerdict) => void }) {
+function FilterBar({
+  active,
+  onChange,
+}: {
+  active: FilterVerdict;
+  onChange: (v: FilterVerdict) => void;
+}) {
   const filters: { value: FilterVerdict; label: string }[] = [
     { value: "all", label: "All" },
     { value: "bearish", label: "Bearish" },
@@ -290,9 +410,9 @@ function SummaryStrip({ items }: { items: UnlockWithAnalysis[] }) {
   const stats = [
     { label: "Total Events", value: String(items.length), color: "text-text-primary" },
     { label: "Analyzed", value: String(analyzed.length), color: "text-accent-cyan" },
-    { label: "Bearish Verdicts", value: String(bearish), color: "text-risk-bearish" },
-    { label: "Neutral Verdicts", value: String(neutral), color: "text-text-secondary" },
-    { label: "Bullish Verdicts", value: String(bullish), color: "text-risk-bullish" },
+    { label: "Bearish", value: String(bearish), color: "text-risk-bearish" },
+    { label: "Neutral", value: String(neutral), color: "text-text-secondary" },
+    { label: "Bullish", value: String(bullish), color: "text-risk-bullish" },
     { label: "Unlocking ≤7d", value: String(upcoming7d), color: "text-orange-400" },
   ];
 
@@ -321,17 +441,16 @@ function SummaryStrip({ items }: { items: UnlockWithAnalysis[] }) {
 // ── Page ──────────────────────────────────────────────────────
 
 export default function TerminalPage() {
-  const [items, setItems] = useState<UnlockWithAnalysis[]>(MOCK_UNLOCKS_WITH_ANALYSIS);
+  const { items, loading, error, lastUpdated, refetch } = useContractEvents(
+    REFRESH_INTERVAL_MS
+  );
   const [filter, setFilter] = useState<FilterVerdict>("all");
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const handleRefresh = async () => {
-    setRefreshing(true);
-    // TODO: fetch from contract when deployed
-    await new Promise((r) => setTimeout(r, 1200));
-    setLastUpdated(new Date());
-    setRefreshing(false);
+    setManualRefreshing(true);
+    await refetch();
+    setManualRefreshing(false);
   };
 
   const filtered = items.filter((item) => {
@@ -339,6 +458,8 @@ export default function TerminalPage() {
     if (filter === "pending") return !item.hasAnalysis;
     return item.analysis?.verdict === filter;
   });
+
+  const isRefreshing = loading || manualRefreshing;
 
   return (
     <div className="min-h-screen bg-background">
@@ -371,18 +492,25 @@ export default function TerminalPage() {
           <TerminalHeader
             lastUpdated={lastUpdated}
             onRefresh={handleRefresh}
-            refreshing={refreshing}
+            refreshing={isRefreshing}
           />
 
-          {/* Summary strip */}
+          {/* Summary strip — show real counts or zeros while loading */}
           <SummaryStrip items={items} />
 
           {/* Filter bar */}
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface-2/40">
             <FilterBar active={filter} onChange={setFilter} />
-            <span className="font-mono text-xs text-text-muted">
-              {filtered.length} event{filtered.length !== 1 ? "s" : ""}
-            </span>
+            <div className="flex items-center gap-2">
+              {loading && (
+                <Loader2 className="w-3 h-3 text-accent-purple animate-spin" />
+              )}
+              <span className="font-mono text-xs text-text-muted">
+                {loading
+                  ? "Loading…"
+                  : `${filtered.length} event${filtered.length !== 1 ? "s" : ""}`}
+              </span>
+            </div>
           </div>
 
           {/* Table */}
@@ -397,13 +525,19 @@ export default function TerminalPage() {
                   <ColHeader>Type</ColHeader>
                   <ColHeader>TUAN Prediction</ColHeader>
                   <ColHeader>Confidence</ColHeader>
-                  <ColHeader><span className="sr-only">Actions</span></ColHeader>
+                  <ColHeader>
+                    <span className="sr-only">Actions</span>
+                  </ColHeader>
                 </tr>
               </thead>
               <tbody>
                 <AnimatePresence mode="popLayout">
-                  {filtered.length === 0 ? (
-                    <EmptyState />
+                  {loading && items.length === 0 ? (
+                    <SkeletonRows />
+                  ) : error && items.length === 0 ? (
+                    <ErrorRow message={error} onRetry={handleRefresh} />
+                  ) : filtered.length === 0 ? (
+                    <EmptyRow />
                   ) : (
                     filtered.map((item, i) => (
                       <UnlockRow

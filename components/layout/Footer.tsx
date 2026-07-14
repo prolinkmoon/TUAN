@@ -69,9 +69,31 @@ export function Footer() {
           <p className="font-mono text-[10px] text-text-muted">
             TUAN · Token Unlock Analysis Network · Built on GenLayer
           </p>
-          <p className="font-mono text-[10px] text-text-muted">
-            All analyses stored immutably on-chain · Not financial advice
-          </p>
+          <div className="flex items-center gap-4 flex-wrap">
+            <span className="font-mono text-[10px] text-text-muted">
+              Built by{" "}
+              <a
+                href="https://x.com/ProlinkMoon"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent-purple/70 hover:text-accent-purple transition-colors"
+              >
+                @ProlinkMoon
+              </a>
+            </span>
+            <a
+              href="https://github.com/prolinkmoon/TUAN"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 font-mono text-[10px] text-text-muted hover:text-text-secondary transition-colors"
+            >
+              <ExternalLink className="w-2.5 h-2.5" />
+              Source Code
+            </a>
+            <p className="font-mono text-[10px] text-text-muted">
+              Not financial advice
+            </p>
+          </div>
         </div>
       </div>
     </footer>
