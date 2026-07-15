@@ -107,6 +107,7 @@ export async function writeAddUnlockEvent(
       input.vesting_type,
       input.recipient_type,
     ],
+    value: 0n,
   });
 
   const unlockId = await computeUnlockId(
@@ -132,6 +133,7 @@ export async function writeAnalyzeUnlock(
     address: CONTRACT_ADDRESS,
     functionName: "analyze_unlock",
     args: [unlockId],
+    value: 0n,
   });
 
   return { txHash: txHash as string, unlockId };

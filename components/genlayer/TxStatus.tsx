@@ -58,11 +58,11 @@ export function TxStatus({ txState, className, compact = false }: TxStatusProps)
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8 }}
         className={cn(
-          "rounded-lg border p-4 flex items-start gap-3",
+          "relative rounded-lg border p-4 flex items-start gap-3 overflow-hidden",
           stage === "success" && "border-risk-bullish/20 bg-risk-bullish/5",
           stage === "error" && "border-risk-bearish/20 bg-risk-bearish/5",
           !["success", "error"].includes(stage) &&
-            "border-accent-purple/20 bg-accent-purple/5",
+          "border-accent-purple/20 bg-accent-purple/5",
           className
         )}
       >

@@ -36,6 +36,7 @@
     "wagmi": "^2.14.1"
   },
   "devDependencies": {
+    "@types/estree": "^1.0.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

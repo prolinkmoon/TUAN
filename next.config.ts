@@ -10,19 +10,18 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Suppress spurious "module not found" warnings from MetaMask SDK and
-  // pino-pretty — these are optional peer deps that are never executed in
-  // the browser bundle. Aliasing them to false prevents webpack noise.
-  webpack: (config, { isServer }) => {
-    if (!isServer) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        "@react-native-async-storage/async-storage": false,
-        "pino-pretty": false,
-        "lokijs": false,
-        "encoding": false,
-      };
-    }
+  // Suppress "module not found" errors from MetaMask SDK and WalletConnect.
+  // These are optional peer deps / Node-only modules that are never executed
+  // in the browser or Edge runtime. Aliasing to false stubs them out in both
+  // the client bundle and the server (SSR) bundle so the build succeeds.
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@react-native-async-storage/async-storage": false,
+      "pino-pretty": false,
+      "lokijs": false,
+      "encoding": false,
+    };
     return config;
   },
   async headers() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -50,10 +50,10 @@ function TerminalHeader({
 }) {
   const [now, setNow] = useState(new Date());
   // tick every second for the live clock
-  useState(() => {
+  useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
-  });
+  }, []);
 
   const secondsAgo = lastUpdated
     ? Math.round((now.getTime() - lastUpdated.getTime()) / 1000)
