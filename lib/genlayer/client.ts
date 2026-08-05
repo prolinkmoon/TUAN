@@ -110,11 +110,7 @@ export async function writeAddUnlockEvent(
     value: 0n,
   });
 
-  const unlockId = await computeUnlockId(
-    input.project.trim().toLowerCase(),
-    input.token_symbol.trim().toLowerCase(),
-    input.unlock_date.trim()
-  );
+  const unlockId = await computeUnlockId(input);
 
   return { txHash: txHash as string, unlockId };
 }
@@ -127,12 +123,27 @@ export async function writeAnalyzeUnlock(
   provider: EIP1193Provider,
   address: string,
 ): Promise<WriteCallResult> {
+  const preparedResponse = await fetch("/api/contract/write", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ method: "analyze_unlock", args: { unlock_id: unlockId }, sender: address }),
+  });
+  const prepared = (await preparedResponse.json()) as {
+    success: boolean;
+    market_snapshot_json?: string;
+    oracle_signature_hex?: string;
+    error?: string;
+  };
+  if (!preparedResponse.ok || !prepared.success || !prepared.market_snapshot_json || !prepared.oracle_signature_hex) {
+    throw new Error(prepared.error ?? "Failed to prepare signed market snapshot");
+  }
+
   const client = await makeWriteClient(provider, address);
 
   const txHash = await client.writeContract({
     address: CONTRACT_ADDRESS,
     functionName: "analyze_unlock",
-    args: [unlockId],
+    args: [unlockId, prepared.market_snapshot_json, prepared.oracle_signature_hex],
     value: 0n,
   });
 
@@ -159,32 +170,36 @@ export async function pollForAnalysis(
   return null;
 }
 
-// ── unlock_id pre-computation (mirrors contract.py _unlock_id()) ──
+// ── unlock_id pre-computation (mirrors final_contract.py _unlock_id()) ──
 
-async function computeUnlockId(
-  project: string,
-  tokenSymbol: string,
-  unlockDate: string,
-): Promise<string> {
-  const encoder = new TextEncoder();
-  const parts = [project, tokenSymbol, unlockDate];
-  const chunks: Uint8Array[] = [];
-  for (const part of parts) {
-    chunks.push(encoder.encode(part));
-    chunks.push(new Uint8Array([0x00]));
-  }
-  const totalLen = chunks.reduce((s, c) => s + c.length, 0);
-  const combined = new Uint8Array(totalLen);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(chunk, offset);
-    offset += chunk.length;
-  }
-  const buf = await crypto.subtle.digest("SHA-256", combined);
+async function computeUnlockId(input: AddUnlockEventInput): Promise<string> {
+  const identity = {
+    amount_tokens: canonicalDecimal(input.amount_tokens),
+    coingecko_id: input.coingecko_id.trim().toLowerCase(),
+    pct_of_circulating_supply: canonicalDecimal(input.pct_of_circulating_supply),
+    project: input.project.trim(),
+    recipient_type: input.recipient_type,
+    token_symbol: input.token_symbol.trim().toUpperCase(),
+    unlock_date: input.unlock_date.trim(),
+    vesting_type: input.vesting_type,
+  };
+  const pythonJson = `{${Object.entries(identity)
+    .map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+    .join(", ")}}`
+    .replace(/[^\x00-\x7f]/g, (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`
+    );
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pythonJson));
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, "0"))
-    .join("")
-    .slice(0, 24);
+    .join("");
+}
+
+function canonicalDecimal(value: string): string {
+  const [integer, fraction = ""] = value.trim().split(".");
+  const canonicalInteger = integer.replace(/^0+(?=\d)/, "") || "0";
+  const canonicalFraction = fraction.replace(/0+$/, "");
+  return canonicalFraction ? `${canonicalInteger}.${canonicalFraction}` : canonicalInteger;
 }
 
 export interface RPCCallOptions {

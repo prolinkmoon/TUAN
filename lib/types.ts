@@ -41,7 +41,7 @@ export interface UnlockEvent {
 
 /**
  * Live CoinGecko snapshot fetched by each validator independently.
- * All numeric values are strings (see _stringify_number in contract.py).
+ * All numeric values are canonical decimal strings from final_contract.py.
  */
 export interface MarketSnapshot {
   price_usd: string;
@@ -49,6 +49,8 @@ export interface MarketSnapshot {
   market_cap_usd: string;
   circulating_supply: string;
   price_change_24h_pct: string;
+  source: "coingecko";
+  source_asset_id: string;
 }
 
 /**
@@ -67,6 +69,13 @@ export interface Analysis {
   reasoning: string;
   market_snapshot: MarketSnapshot;
   cached: boolean;
+  event_snapshot?: string;
+  event_digest?: string;
+  market_snapshot_json?: string;
+  market_snapshot_digest?: string;
+  market_snapshot_id?: string;
+  oracle_signature_hex?: string;
+  oracle_key_digest?: string;
 }
 
 // ── Combined view model ───────────────────────────────────────

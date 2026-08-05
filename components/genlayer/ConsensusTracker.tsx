@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Check, Loader2, X, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TxStage } from "@/lib/types";
+import { GENLAYER_EXPLORER_URL } from "@/lib/contracts/config";
 
 interface Step {
   id: string;
@@ -23,13 +24,13 @@ const STEPS: Step[] = [
   {
     id: "market",
     label: "Market Data Collected",
-    description: "Each validator independently fetches live CoinGecko price data",
+    description: "Validators receive a signed, verified live CoinGecko snapshot",
     stage: "confirming",
   },
   {
     id: "validators",
     label: "Validator Consensus Running",
-    description: "7 validators run independent LLM reasoning over combined data",
+    description: "5 validators run independent LLM reasoning over combined data",
     stage: "validators_running",
   },
   {
@@ -99,9 +100,9 @@ export function ConsensusTracker({
   const [validatorCount, setValidatorCount] = useState(0);
 
   useEffect(() => {
-    if (stage === "validators_running" && validatorCount < 7) {
+    if (stage === "validators_running" && validatorCount < 5) {
       const interval = setInterval(() => {
-        setValidatorCount((c) => Math.min(c + 1, 7));
+        setValidatorCount((c) => Math.min(c + 1, 5));
       }, 800);
       return () => clearInterval(interval);
     }
@@ -126,7 +127,7 @@ export function ConsensusTracker({
         </div>
         {txHash && (
           <a
-            href={`https://studio.genlayer.com/tx/${txHash}`}
+            href={`${GENLAYER_EXPLORER_URL}/tx/${txHash}`}
             target="_blank"
             rel="noopener noreferrer"
             className="font-mono text-xs text-accent-purple/60 hover:text-accent-purple transition-colors"
@@ -194,7 +195,7 @@ export function ConsensusTracker({
                     className="mt-2 flex items-center gap-2"
                   >
                     <div className="flex gap-1">
-                      {Array.from({ length: 7 }).map((_, vi) => (
+                      {Array.from({ length: 5 }).map((_, vi) => (
                         <motion.div
                           key={vi}
                           className={cn(
@@ -210,7 +211,7 @@ export function ConsensusTracker({
                       ))}
                     </div>
                     <span className="font-mono text-xs text-text-muted">
-                      {validatorCount}/7 validators
+                      {validatorCount}/5 validators
                     </span>
                   </motion.div>
                 )}

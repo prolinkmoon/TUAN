@@ -153,7 +153,7 @@ const FEATURES = [
     icon: Brain,
     title: "Multi-Validator AI Consensus",
     description:
-      "7 independent GenLayer validators run LLM reasoning simultaneously. Consensus reached through comparative equivalence — not a single model opinion.",
+      "5 GenLayer validators run LLM reasoning independently. Consensus is reached through validator equivalence checks — not a single model opinion.",
     color: "text-accent-purple",
     bg: "rgba(139,92,246,0.06)",
     border: "rgba(139,92,246,0.15)",
@@ -301,7 +301,7 @@ export default function LandingPage() {
               className="text-lg text-text-secondary leading-relaxed max-w-xl"
             >
               TUAN is an autonomous AI tokenomics intelligence agent. Submit any
-              token unlock event — 7 independent validators fetch live market data,
+              token unlock event — 5 validators independently analyze verified live market data,
               run LLM reasoning, and reach decentralized consensus on the likely price
               impact.
             </motion.p>

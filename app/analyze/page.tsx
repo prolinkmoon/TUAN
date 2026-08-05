@@ -129,6 +129,8 @@ export default function AnalyzePage() {
   const [errors, setErrors] = useState<Partial<Record<keyof AddUnlockEventInput, string>>>({});
   const [phase, setPhase] = useState<"form" | "submitted" | "analyzing" | "done">("form");
   const [unlockId, setUnlockId] = useState<string | null>(null);
+  const [fetchingCoinId, setFetchingCoinId] = useState(false);
+  const [fetchingSupplyPct, setFetchingSupplyPct] = useState(false);
 
   const { txState: submitTx, submit, reset: resetSubmit } = useAddUnlockEvent();
   const { txState: analyzeTx, analyze, validatorAttempt, reset: resetAnalyze } = useAnalyzeUnlock();
@@ -153,6 +155,78 @@ export default function AnalyzePage() {
       errs.pct_of_circulating_supply = "Enter a valid percentage";
     setErrors(errs);
     return Object.keys(errs).length === 0;
+  }
+
+  async function getCoinGeckoData(useExistingId: boolean) {
+    const params = new URLSearchParams();
+    if (useExistingId && form.coingecko_id.trim()) {
+      params.set("id", form.coingecko_id.trim());
+    } else {
+      if (form.project.trim()) params.set("name", form.project.trim());
+      if (form.token_symbol.trim()) params.set("symbol", form.token_symbol.trim());
+    }
+    const response = await fetch(`/api/coingecko?${params.toString()}`, { cache: "no-store" });
+    const result = await response.json() as {
+      success: boolean;
+      id?: string;
+      circulating_supply?: string;
+      error?: string;
+    };
+    if (!response.ok || !result.success || !result.id || !result.circulating_supply) {
+      throw new Error(result.error ?? "Unable to fetch CoinGecko data");
+    }
+    return result as { success: true; id: string; circulating_supply: string };
+  }
+
+  async function handleGetCoinGeckoId() {
+    if (!form.project.trim() && !form.token_symbol.trim()) {
+      setErrors((prev) => ({ ...prev, coingecko_id: "Enter Project Name or Token Symbol first" }));
+      return;
+    }
+    setFetchingCoinId(true);
+    try {
+      const result = await getCoinGeckoData(false);
+      setField("coingecko_id", result.id);
+    } catch (error) {
+      setErrors((prev) => ({
+        ...prev,
+        coingecko_id: error instanceof Error ? error.message : "CoinGecko lookup failed",
+      }));
+    } finally {
+      setFetchingCoinId(false);
+    }
+  }
+
+  async function handleGetSupplyPercentage() {
+    const amount = Number(form.amount_tokens);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setErrors((prev) => ({ ...prev, amount_tokens: "Enter Amount of Tokens first" }));
+      return;
+    }
+    setFetchingSupplyPct(true);
+    try {
+      const result = await getCoinGeckoData(true);
+      const circulatingSupply = Number(result.circulating_supply);
+      const percentage = amount / circulatingSupply * 100;
+      const formatted = percentage.toFixed(8).replace(/0+$/, "").replace(/\.$/, "");
+      setForm((prev) => ({
+        ...prev,
+        coingecko_id: result.id,
+        pct_of_circulating_supply: formatted,
+      }));
+      setErrors((prev) => ({
+        ...prev,
+        coingecko_id: undefined,
+        pct_of_circulating_supply: undefined,
+      }));
+    } catch (error) {
+      setErrors((prev) => ({
+        ...prev,
+        pct_of_circulating_supply: error instanceof Error ? error.message : "Supply lookup failed",
+      }));
+    } finally {
+      setFetchingSupplyPct(false);
+    }
   }
 
   async function handleSubmit() {
@@ -200,7 +274,7 @@ export default function AnalyzePage() {
           </h1>
           <p className="font-mono text-xs text-text-muted leading-relaxed">
             Submit a token unlock event to the GenLayer contract. After submission, trigger
-            the AI consensus process — 7 validators will independently fetch live market data
+            the AI consensus process — 5 validators will independently analyze verified live market data
             and deliver a bearish/neutral/bullish verdict.
           </p>
         </div>
@@ -254,12 +328,24 @@ export default function AnalyzePage() {
                       hint="The CoinGecko internal ID, not the ticker. e.g. 'arbitrum' for ARB. Find it in the CoinGecko URL."
                       error={errors.coingecko_id}
                     >
-                      <Input
-                        placeholder="e.g. arbitrum"
-                        value={form.coingecko_id}
-                        onChange={(e) => setField("coingecko_id", e.target.value.toLowerCase())}
-                        className={cn("font-mono lowercase", errors.coingecko_id && "border-risk-bearish/50")}
-                      />
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="e.g. arbitrum"
+                          value={form.coingecko_id}
+                          onChange={(e) => setField("coingecko_id", e.target.value.toLowerCase())}
+                          className={cn("font-mono lowercase", errors.coingecko_id && "border-risk-bearish/50")}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 font-mono"
+                          disabled={fetchingCoinId}
+                          onClick={handleGetCoinGeckoId}
+                        >
+                          {fetchingCoinId ? "..." : "Get"}
+                        </Button>
+                      </div>
                     </Field>
                   </div>
                 </div>
@@ -306,15 +392,27 @@ export default function AnalyzePage() {
                       hint="The unlock amount expressed as a percentage of current circulating supply."
                       error={errors.pct_of_circulating_supply}
                     >
-                      <div className="relative">
-                        <Percent className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
-                        <Input
-                          type="text"
-                          placeholder="e.g. 8.2"
-                          value={form.pct_of_circulating_supply}
-                          onChange={(e) => setField("pct_of_circulating_supply", e.target.value)}
-                          className={cn("pl-8 font-mono", errors.pct_of_circulating_supply && "border-risk-bearish/50")}
-                        />
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
+                          <Percent className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-text-muted" />
+                          <Input
+                            type="text"
+                            placeholder="e.g. 8.2"
+                            value={form.pct_of_circulating_supply}
+                            onChange={(e) => setField("pct_of_circulating_supply", e.target.value)}
+                            className={cn("pl-8 font-mono", errors.pct_of_circulating_supply && "border-risk-bearish/50")}
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-10 font-mono"
+                          disabled={fetchingSupplyPct}
+                          onClick={handleGetSupplyPercentage}
+                        >
+                          {fetchingSupplyPct ? "..." : "Get"}
+                        </Button>
                       </div>
                     </Field>
                   </div>

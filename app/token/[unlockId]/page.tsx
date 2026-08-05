@@ -40,7 +40,7 @@ import {
   getDaysUntil,
   formatUnlockDate,
 } from "@/lib/utils";
-import { GENLAYER_STUDIO_URL } from "@/lib/contracts/config";
+import { GENLAYER_EXPLORER_URL } from "@/lib/contracts/config";
 import type { Analysis, UnlockEvent } from "@/lib/types";
 
 // ── Loading skeleton ──────────────────────────────────────────
@@ -478,21 +478,21 @@ function AnalysisReport({
               </div>
               <div className="flex items-center justify-between">
                 <span className="label-mono">Validators</span>
-                <span className="font-mono text-xs text-accent-cyan">7 / 7</span>
+                <span className="font-mono text-xs text-accent-cyan">5 / 5</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="label-mono">Network</span>
                 <span className="font-mono text-xs text-text-secondary">
-                  GenLayer Testnet
+                  GenLayer Studionet
                 </span>
               </div>
               <a
-                href={GENLAYER_STUDIO_URL}
+                href={GENLAYER_EXPLORER_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 font-mono text-xs text-accent-purple/60 hover:text-accent-purple transition-colors mt-2"
               >
-                View on GenLayer Studio
+                View on GenLayer Explorer
                 <ExternalLink className="w-3 h-3" />
               </a>
             </CardContent>

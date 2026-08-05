@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_CONTRACT_ADDRESS: process.env.GENLAYER_CONTRACT_ADDRESS,
+  },
   reactStrictMode: true,
   // Pin tracing root to this package when a parent directory also has a lockfile.
   outputFileTracingRoot: path.join(__dirname),

@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "TUAN" }],
   creator: "TUAN",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL ?? "https://tuan.finance"
   ),

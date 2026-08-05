@@ -13,8 +13,8 @@ export const GENLAYER_LOCALNET_CHAIN_ID = 1337;
 
 // Deployed TokenUnlockAnalyzer contract address on GenLayer Studionet
 export const CONTRACT_ADDRESS =
-  (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`) ??
-  "0x4c0379CD977ee2984F48514d405134EC48D74856";
+  (process.env.GENLAYER_CONTRACT_ADDRESS ??
+    process.env.NEXT_PUBLIC_CONTRACT_ADDRESS) as `0x${string}`;
 
 export const GENLAYER_TESTNET_RPC =
   process.env.NEXT_PUBLIC_GENLAYER_RPC ?? "https://studio.genlayer.com/api";

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, CheckCircle2, XCircle, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TxState } from "@/lib/types";
-import { GENLAYER_STUDIO_URL } from "@/lib/contracts/config";
+import { GENLAYER_EXPLORER_URL } from "@/lib/contracts/config";
 
 interface TxStatusProps {
   txState: TxState;
@@ -27,7 +27,7 @@ const STAGE_MESSAGES: Record<string, { label: string; sub: string }> = {
   },
   validators_running: {
     label: "AI consensus running…",
-    sub: "7 validators independently fetching market data and running LLM reasoning",
+    sub: "5 validators independently running LLM reasoning over verified market data",
   },
   consensus_reached: {
     label: "Consensus finalized…",
@@ -104,7 +104,7 @@ export function TxStatus({ txState, className, compact = false }: TxStatusProps)
               )}
               {txHash && (
                 <a
-                  href={`${GENLAYER_STUDIO_URL}/tx/${txHash}`}
+                  href={`${GENLAYER_EXPLORER_URL}/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 mt-2 font-mono text-xs text-accent-purple/70 hover:text-accent-purple transition-colors"
